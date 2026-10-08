@@ -176,6 +176,41 @@ export const PRESET_AVATARS = [
   { id: "algo_scholar", label: "Algo Scholar", url: "https://api.dicebear.com/7.x/bottts/svg?seed=scholar&backgroundColor=b6e3f4" },
 ];
 
+export const getHeatmapColor = (count, platform = "all") => {
+  if (!count || count === 0) return "#2a2a2a";
+  if (platform === "codeforces") {
+    if (count === 1) return "#38bdf8";
+    if (count <= 3) return "#0ea5e9";
+    if (count <= 5) return "#0284c7";
+    return "#0369a1";
+  }
+  if (platform === "learnsphere") {
+    if (count === 1) return "#a5b4fc";
+    if (count <= 3) return "#818cf8";
+    if (count <= 5) return "#6366f1";
+    return "#4f46e5";
+  }
+  if (platform === "github") {
+    if (count === 1) return "#c084fc";
+    if (count <= 3) return "#a855f7";
+    if (count <= 5) return "#9333ea";
+    return "#7e22ce";
+  }
+  // "all" & "leetcode" (code section signature LeetCode green progression)
+  if (count === 1) return "#4ade80";
+  if (count <= 3) return "#22c55e";
+  if (count <= 5) return "#16a34a";
+  return "#14532d";
+};
+
+export const getLegendColors = (platform = "all") => [
+  "#2a2a2a",
+  getHeatmapColor(1, platform),
+  getHeatmapColor(2, platform),
+  getHeatmapColor(4, platform),
+  getHeatmapColor(6, platform),
+];
+
 export default function SettingsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -634,57 +669,136 @@ export default function SettingsPage() {
     return deriveTopicMastery(codingStats, progressList, quizAttempts);
   }, [codingStats, progressList, quizAttempts]);
 
-  // 52-Week Genuine Activity Heatmap with Multi-Platform Extraction
-  const { heatmapData, activeDaysCount, totalActivityCount, currentStreak, longestStreak } = useMemo(() => {
+  // 52-Week Genuine Activity Heatmap with Multi-Platform Extraction (Code Section Style)
+  const {
+    columns: heatmapColumns,
+    xPositions: heatmapXPositions,
+    svgW: heatmapSvgW,
+    svgH: heatmapSvgH,
+    activeDaysCount,
+    totalActivityCount,
+    currentStreak,
+    longestStreak,
+  } = useMemo(() => {
     const lc = platformActivities.leetcode || { dates: [], counts: {}, streak: 0, maxStreak: 0, total: 0, activeDays: 0 };
     const cf = platformActivities.codeforces || { dates: [], counts: {}, streak: 0, maxStreak: 0, total: 0, activeDays: 0 };
     const gh = platformActivities.github || { dates: [], counts: {}, streak: 0, maxStreak: 0, total: 0, activeDays: 0 };
-    const ls = learnSphereActivities;
+    const ls = learnSphereActivities || { dates: [], counts: {}, streak: 0, maxStreak: 0, total: 0, activeDays: 0 };
 
-    const weeks = [];
-    const today = new Date();
+    const now = new Date();
+    // Use UTC date as reference so dateStr matches backend ISO strings exactly
+    const todayUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const todayStr = todayUTC.toISOString().split("T")[0];
+    const dayOfWeek = todayUTC.getUTCDay();
+    const daysToSat = 6 - dayOfWeek;
+    const endDate = new Date(todayUTC);
+    endDate.setUTCDate(todayUTC.getUTCDate() + daysToSat);
+
+    const startDate = new Date(endDate);
+    startDate.setUTCDate(endDate.getUTCDate() - (52 * 7 - 1));
+
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    const allDays = [];
+    let cur = new Date(startDate);
     let totalActs = 0;
     const activeDates = new Set();
 
-    for (let w = 0; w < 52; w++) {
-      const days = [];
-      for (let d = 0; d < 7; d++) {
-        const dayDate = new Date(today.getTime() - (51 - w) * 7 * 86400000 + d * 86400000);
-        const dateKey = dayDate.toISOString().split("T")[0];
+    for (let i = 0; i < 52 * 7; i++) {
+      const dateStr = cur.toISOString().split("T")[0];
 
-        const lcCount = lc.counts?.[dateKey] || 0;
-        const cfCount = cf.counts?.[dateKey] || 0;
-        const ghCount = gh.counts?.[dateKey] || 0;
-        const lsCount = ls.counts?.[dateKey] || 0;
-        const allCount = lcCount + cfCount + ghCount + lsCount;
+      const lcCount = lc.counts?.[dateStr] !== undefined ? lc.counts[dateStr] : (lc.dates?.includes(dateStr) ? 1 : 0);
+      const cfCount = cf.counts?.[dateStr] !== undefined ? cf.counts[dateStr] : (cf.dates?.includes(dateStr) ? 1 : 0);
+      const ghCount = gh.counts?.[dateStr] !== undefined ? gh.counts[dateStr] : (gh.dates?.includes(dateStr) ? 1 : 0);
+      const lsCount = ls.counts?.[dateStr] !== undefined ? ls.counts[dateStr] : (ls.dates?.includes(dateStr) ? 1 : 0);
+      const allCount = lcCount + cfCount + ghCount + lsCount;
 
-        let displayCount = 0;
-        if (selectedHeatmapPlatform === "all") displayCount = allCount;
-        else if (selectedHeatmapPlatform === "leetcode") displayCount = lcCount;
-        else if (selectedHeatmapPlatform === "codeforces") displayCount = cfCount;
-        else if (selectedHeatmapPlatform === "learnsphere") displayCount = lsCount;
-        else if (selectedHeatmapPlatform === "github") displayCount = ghCount;
+      let displayCount = 0;
+      if (selectedHeatmapPlatform === "all") displayCount = allCount;
+      else if (selectedHeatmapPlatform === "leetcode") displayCount = lcCount;
+      else if (selectedHeatmapPlatform === "codeforces") displayCount = cfCount;
+      else if (selectedHeatmapPlatform === "learnsphere") displayCount = lsCount;
+      else if (selectedHeatmapPlatform === "github") displayCount = ghCount;
 
-        if (displayCount > 0) {
-          totalActs += displayCount;
-          activeDates.add(dateKey);
-        }
-
-        days.push({
-          dateKey,
-          date: dayDate,
-          count: displayCount,
-          breakdown: {
-            leetcode: lcCount,
-            codeforces: cfCount,
-            github: ghCount,
-            learnsphere: lsCount,
-            total: allCount,
-          },
-        });
+      if (displayCount > 0) {
+        totalActs += displayCount;
+        activeDates.add(dateStr);
       }
-      weeks.push(days);
+
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const cellDate = new Date(Date.UTC(y, m - 1, d));
+      const formattedDate = cellDate.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+
+      allDays.push({
+        dateStr,
+        dateKey: dateStr,
+        dow: cur.getUTCDay(), // 0=Sun, 6=Sat
+        month: cur.getUTCMonth(),
+        formattedDate,
+        count: displayCount,
+        breakdown: {
+          leetcode: lcCount,
+          codeforces: cfCount,
+          github: ghCount,
+          learnsphere: lsCount,
+          total: allCount,
+        },
+        isToday: dateStr === todayStr,
+      });
+
+      cur.setUTCDate(cur.getUTCDate() + 1);
     }
+
+    // Split columns when month boundary is crossed (LeetCode calendar algorithm)
+    const columns = [];
+    let lastMonth = -1;
+    let dayIdx = 0;
+
+    while (dayIdx < allDays.length) {
+      const col = Array(7).fill(null);
+      const colMonth = allDays[dayIdx].month;
+      const isNewMonth = colMonth !== lastMonth;
+
+      while (dayIdx < allDays.length) {
+        const day = allDays[dayIdx];
+        if (day.dow === 0 && col.some((c) => c !== null)) break;
+        if (day.month !== colMonth) break;
+        col[day.dow] = day;
+        dayIdx++;
+      }
+
+      columns.push({
+        days: col,
+        monthLabel: isNewMonth ? monthNames[colMonth] : "",
+        isMonthStart: isNewMonth,
+      });
+      lastMonth = colMonth;
+    }
+
+    const CELL = 10;
+    const GAP = 4;
+    const STEP = CELL + GAP;
+    const MONTH_GAP = 10;
+    const TOP_PAD = 0;
+    const BOTTOM_LABEL_H = 22;
+
+    const xPositions = [];
+    let xCursor = 0;
+    for (let c = 0; c < columns.length; c++) {
+      if (columns[c].isMonthStart) {
+        xCursor += MONTH_GAP;
+      }
+      xPositions.push(xCursor);
+      xCursor += STEP;
+    }
+    const svgW = xCursor + 10;
+    const svgH = TOP_PAD + 7 * STEP + BOTTOM_LABEL_H;
 
     let streak = codingStats.streak || 0;
     let maxStreak = codingStats.maxStreak || codingStats.streak || 0;
@@ -704,7 +818,10 @@ export default function SettingsPage() {
     }
 
     return {
-      heatmapData: weeks,
+      columns,
+      xPositions,
+      svgW,
+      svgH,
       activeDaysCount: activeDates.size,
       totalActivityCount: totalActs,
       currentStreak: streak,
@@ -2194,103 +2311,152 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* Main 52-Week Heatmap Box */}
-          <div className="rounded-3xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0e1526] p-6 sm:p-7 shadow-xl space-y-4">
+          {/* Main 52-Week Heatmap Box - Styled in code section / LeetCode dark calendar style */}
+          <div className="rounded-2xl border border-[#3a3a3a] bg-[#282828] p-5 sm:p-6 shadow-xl space-y-4 text-white">
             {/* Header with selected platform badge and legend */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-black/5 dark:border-white/5 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-4 border-b border-[#3a3a3a] pb-4">
               <div>
-                <div className="flex items-center gap-2.5">
-                  <Calendar size={16} className={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.accent || "text-emerald-500"} />
-                  <h3 className="text-sm font-black uppercase tracking-wider text-gray-900 dark:text-white">
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <Calendar size={16} className={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.accent || "text-emerald-400"} />
+                  <h3 className="text-sm font-black uppercase tracking-wider text-white">
                     52-Week Study & Problem-Solving Activity
                   </h3>
-                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.borderActive || ""}`}>
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-white/10 bg-white/5 text-gray-200">
                     {PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.label}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.badge}
-                </p>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-2xl font-extrabold text-white">{totalActivityCount}</span>
+                  <span className="text-xs text-[#eff2f6cc]">
+                    {selectedHeatmapPlatform === "all"
+                      ? "combined learning activities in the past one year"
+                      : `${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.label} submissions in the past one year`}
+                  </span>
+                </div>
               </div>
 
-              {/* Dynamic Platform-Specific Color Legend */}
-              <div className="flex items-center gap-2 text-xs text-gray-400 self-end sm:self-auto">
-                <span>Less</span>
-                <span className={`h-3 w-3 rounded-xs ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.empty || "bg-slate-100"}`} />
-                <span className={`h-3 w-3 rounded-xs ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.level1 || "bg-emerald-300"}`} title={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.legend[0]} />
-                <span className={`h-3 w-3 rounded-xs ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.level2 || "bg-emerald-400"}`} title={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.legend[1]} />
-                <span className={`h-3 w-3 rounded-xs ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.level3 || "bg-emerald-500"}`} title={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.legend[2]} />
-                <span className={`h-3 w-3 rounded-xs ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.level4 || "bg-emerald-600"}`} title={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.legend[3]} />
-                <span>More</span>
+              {/* Dynamic Platform-Specific Color Legend & Stats */}
+              <div className="flex flex-wrap items-center gap-5 sm:self-auto self-start">
+                <div className="flex items-baseline gap-4 text-[13px] text-[#eff2f699]">
+                  <span>
+                    Total active days: <strong className="text-white font-bold">{activeDaysCount}</strong>
+                  </span>
+                  <span>
+                    Max streak: <strong className="text-white font-bold">{longestStreak}d</strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-[#eff2f699]">
+                  <span>Less</span>
+                  {getLegendColors(selectedHeatmapPlatform).map((col, idx) => (
+                    <span
+                      key={idx}
+                      className="h-3 w-3 rounded-xs border border-[#3a3a3a]"
+                      style={{ backgroundColor: col }}
+                    />
+                  ))}
+                  <span>More</span>
+                </div>
               </div>
             </div>
 
-            {/* Heatmap Grid */}
+            {/* SVG Heatmap Calendar Grid */}
             <div className="overflow-x-auto py-2">
-              <div className="flex gap-1 min-w-[760px] pb-2">
-                {heatmapData.map((week, wIdx) => (
-                  <div key={wIdx} className="flex flex-col gap-1">
-                    {week.map((day, dIdx) => {
-                      const theme = PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform] || PLATFORM_HEATMAP_THEMES.all;
-                      let bg = theme.empty;
-                      if (day.count === 1) bg = theme.level1;
-                      else if (day.count === 2) bg = theme.level2;
-                      else if (day.count === 3) bg = theme.level3;
-                      else if (day.count >= 4) bg = theme.level4;
+              <svg
+                width={heatmapSvgW}
+                height={heatmapSvgH}
+                xmlns="http://www.w3.org/2000/svg"
+                className="block select-none"
+                style={{ minWidth: heatmapSvgW }}
+              >
+                {/* Grid cells */}
+                {heatmapColumns.map((col, cIdx) =>
+                  col.days.map((day, dIdx) => {
+                    if (!day) return null;
+                    const cellColor = getHeatmapColor(day.count, selectedHeatmapPlatform);
+                    const cx = heatmapXPositions[cIdx];
+                    const cy = dIdx * 14;
 
-                      return (
-                        <div
-                          key={dIdx}
-                          onMouseEnter={() => setHoveredDay(day)}
-                          onMouseLeave={() => setHoveredDay(null)}
-                          className={`h-3 w-3 rounded-[3px] transition duration-150 hover:scale-135 cursor-pointer ${bg}`}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
+                    return (
+                      <rect
+                        key={`${cIdx}-${dIdx}`}
+                        x={cx}
+                        y={cy}
+                        width={10}
+                        height={10}
+                        rx={2}
+                        ry={2}
+                        fill={cellColor}
+                        stroke={day.isToday ? "#f59e0b" : (day.count === 0 ? "#3a3a3a" : "none")}
+                        strokeWidth={day.isToday ? 1.5 : (day.count === 0 ? 0.5 : 0)}
+                        style={{ cursor: "pointer" }}
+                        onMouseEnter={() => setHoveredDay(day)}
+                        onMouseLeave={() => setHoveredDay(null)}
+                      >
+                        <title>{`${day.formattedDate}: ${day.count > 0 ? `${day.count} ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.unit || "activities"}` : "No activities"}`}</title>
+                      </rect>
+                    );
+                  })
+                )}
+
+                {/* Month labels at the BOTTOM */}
+                {heatmapColumns.map((col, cIdx) =>
+                  col.monthLabel ? (
+                    <text
+                      key={`m-${cIdx}`}
+                      x={heatmapXPositions[cIdx]}
+                      y={7 * 14 + 14}
+                      fill="#eff2f699"
+                      fontSize="11"
+                      fontFamily="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+                      fontWeight="400"
+                    >
+                      {col.monthLabel}
+                    </text>
+                  ) : null
+                )}
+              </svg>
             </div>
 
             {/* Hovered Day Interactive Details Banner */}
             {hoveredDay ? (
-              <div className="mt-2 p-3 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="mt-2 p-3 rounded-xl border border-[#3a3a3a] bg-[#1e1e1e] flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
-                  <Calendar size={14} className={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.accent || "text-emerald-500"} />
-                  <span className="font-bold text-gray-900 dark:text-white">
-                    {new Date(hoveredDay.dateKey).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                  <Calendar size={14} className={PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.accent || "text-emerald-400"} />
+                  <span className="font-bold text-white">
+                    {hoveredDay.formattedDate || hoveredDay.dateStr}
                   </span>
-                  <span className="text-gray-400">•</span>
-                  <span className="font-black text-gray-900 dark:text-white">
+                  <span className="text-gray-500">•</span>
+                  <span className="font-black text-emerald-400">
                     {hoveredDay.count} {selectedHeatmapPlatform === "all" ? "total platform activities" : `${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.label} ${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.unit}`}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 text-[11px]">
-                  {hoveredDay.breakdown.leetcode > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/20">
+                  {hoveredDay.breakdown?.leetcode > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
                       LC: {hoveredDay.breakdown.leetcode}
                     </span>
                   )}
-                  {hoveredDay.breakdown.codeforces > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold border border-sky-500/20">
+                  {hoveredDay.breakdown?.codeforces > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-400 font-bold border border-sky-500/30">
                       CF: {hoveredDay.breakdown.codeforces}
                     </span>
                   )}
-                  {hoveredDay.breakdown.learnsphere > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-[#8090fd] font-bold border border-indigo-500/20">
+                  {hoveredDay.breakdown?.learnsphere > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 font-bold border border-indigo-500/30">
                       StudyForge: {hoveredDay.breakdown.learnsphere}
                     </span>
                   )}
-                  {hoveredDay.breakdown.github > 0 && (
-                    <span className="px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 font-bold border border-purple-500/20">
+                  {hoveredDay.breakdown?.github > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-400 font-bold border border-purple-500/30">
                       GitHub: {hoveredDay.breakdown.github}
                     </span>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="mt-1 text-[11px] text-gray-400 flex items-center gap-1.5">
+              <div className="mt-1 text-[11px] text-[#eff2f699] flex items-center gap-1.5">
                 <Info size={12} />
                 <span>Hover over any day square to inspect multi-platform activity breakdown for that date.</span>
               </div>

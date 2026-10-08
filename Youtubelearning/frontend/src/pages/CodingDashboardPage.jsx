@@ -242,7 +242,7 @@ export default function CodingDashboardPage() {
 
   const loadData = async () => {
     setLoading(true);
-    await Promise.all([
+    await Promise.allSettled([
       fetchStats(false),
       fetchTodayActivity(),
       fetchSocialLeaderboard(),

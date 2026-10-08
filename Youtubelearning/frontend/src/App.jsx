@@ -80,6 +80,7 @@ function AppRoutes() {
             <Route path="/community" element={<CommunityPage />} />
             <Route path="/dashboard/streak" element={<StreakPage />} />
             <Route path="/coding-dashboard" element={<CodingDashboardPage />} />
+            <Route path="/coding" element={<CodingDashboardPage />} />
             <Route path="/assignment-solver" element={<AssignmentSolverPage />} />
           </Route>
         </Route>
