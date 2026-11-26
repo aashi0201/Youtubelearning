@@ -136,7 +136,7 @@ export default function RegisterPage() {
       });
       saveAuth(data.token, data.user);
       setSuccess("Account created successfully! Preparing your workspace...");
-      setTimeout(() => navigate("/welcome"), 600);
+      setTimeout(() => navigate("/"), 600);
     } catch (err) {
       const backendErr = err?.response?.data;
       const message =
@@ -158,7 +158,7 @@ export default function RegisterPage() {
       setLoading(true);
       const data = await googleLoginUser(credentialResponse.credential);
       saveAuth(data.token, data.user);
-      navigate("/welcome");
+      navigate("/");
     } catch (err) {
       const backendErr = err?.response?.data;
       const message =

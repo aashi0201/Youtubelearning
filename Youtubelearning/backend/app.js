@@ -64,6 +64,9 @@ function getMongoStatus() {
 function createApp() {
   const app = express();
 
+  // Trust reverse proxy (Render, Vercel, Railway) for accurate client IP identification in rate limiters
+  app.set("trust proxy", 1);
+
   app.disable("x-powered-by");
 
   app.use(

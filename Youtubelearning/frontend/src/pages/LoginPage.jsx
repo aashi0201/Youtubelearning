@@ -126,7 +126,7 @@ export default function LoginPage() {
         password: form.password,
       });
       saveAuth(data.token, data.user);
-      navigate("/welcome");
+      navigate("/");
     } catch (err) {
       const backendErr = err?.response?.data;
       const message =
@@ -209,7 +209,7 @@ export default function LoginPage() {
       setLoading(true);
       const data = await verifyOtpLogin(otpEmail, code);
       saveAuth(data.token, data.user);
-      navigate("/welcome");
+      navigate("/");
     } catch (err) {
       setError(err?.response?.data?.error || "Invalid or expired verification code.");
     } finally {
@@ -305,7 +305,7 @@ export default function LoginPage() {
       setLoading(true);
       const data = await googleLoginUser(credentialResponse.credential);
       saveAuth(data.token, data.user);
-      navigate("/welcome");
+      navigate("/");
     } catch (err) {
       const backendErr = err?.response?.data;
       const message =

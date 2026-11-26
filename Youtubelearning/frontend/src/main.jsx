@@ -4,6 +4,12 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import App from "./App";
 import "./index.css";
 
+// Auto-reload on Vite chunk load failure after a new deployment
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  window.location.reload();
+});
+
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "1234567890-demo.apps.googleusercontent.com";
 
 ReactDOM.createRoot(document.getElementById("root")).render(

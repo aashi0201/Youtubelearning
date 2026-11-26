@@ -13,6 +13,18 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error("UI boundary error:", error, info);
+    // If a new build was deployed on Vercel, old asset chunks no longer exist.
+    // Automatically perform a one-time reload to fetch the new HTML and assets.
+    if (
+      error?.message?.includes("Failed to fetch dynamically imported module") ||
+      error?.message?.includes("Importing a module script failed")
+    ) {
+      const alreadyReloaded = sessionStorage.getItem("chunk_reload_attempted");
+      if (!alreadyReloaded) {
+        sessionStorage.setItem("chunk_reload_attempted", "true");
+        window.location.reload();
+      }
+    }
   }
 
   render() {
