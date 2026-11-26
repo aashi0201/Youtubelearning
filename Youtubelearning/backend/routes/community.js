@@ -6,19 +6,36 @@ const User = require("../models/User");
 const Connection = require("../models/Connection");
 const Message = require("../models/Message");
 
+/**
+ * Escape special regex metacharacters in a string so it can be used
+ * safely inside a MongoDB $regex query without injection risk.
+ */
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 // [GET] /api/community/users
 router.get("/users", auth, async (req, res) => {
   try {
     const currentUserId = req.user.userId || req.user.id;
-    const { search } = req.query;
+    const rawSearch = req.query.search;
 
     const query = { _id: { $ne: currentUserId } };
 
-    if (search) {
-      query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
-      ];
+    if (rawSearch !== undefined) {
+      // Validate: must be a plain string, not an object or array (NoSQL operator injection)
+      if (typeof rawSearch !== "string") {
+        return res.status(400).json({ success: false, message: "Invalid search parameter" });
+      }
+      // Cap length to prevent ReDoS and abuse
+      const trimmed = rawSearch.trim().slice(0, 100);
+      if (trimmed.length > 0) {
+        const safePattern = escapeRegex(trimmed);
+        query.$or = [
+          { name: { $regex: safePattern, $options: "i" } },
+          { username: { $regex: safePattern, $options: "i" } },
+        ];
+      }
     }
 
     let selectFields = "name username avatar bio stats level skills leetcode codeforces codechef tuf github location schoolCompany website socialLinks";

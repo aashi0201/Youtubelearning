@@ -12,7 +12,8 @@
     "build": "echo 'Backend build successful'",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
-    "test": "node tests/env.test.js && node tests/auth.test.js && node tests/api.integration.test.js"
+    "test": "node tests/env.test.js && node tests/auth.test.js && node tests/api.integration.test.js && node tests/security.test.js",
+    "test:security": "node tests/security.test.js"
   },
   "dependencies": {
     "@google/genai": "^1.44.0",

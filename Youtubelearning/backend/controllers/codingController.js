@@ -71,6 +71,18 @@ exports.updateProfiles = async (req, res, next) => {
   try {
     const userId = req.user.id;
 
+    // Validate that all handle fields are plain strings — reject objects/arrays
+    // which could be used to inject MongoDB operators despite mongoSanitize coverage.
+    const handleFields = ["leetcode", "codeforces", "codechef", "tuf", "github"];
+    for (const field of handleFields) {
+      if (req.body[field] !== undefined && typeof req.body[field] !== "string") {
+        return res.status(400).json({
+          ok: false,
+          error: `Field '${field}' must be a string`
+        });
+      }
+    }
+
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ ok: false, error: "User not found" });
@@ -167,8 +179,12 @@ exports.disconnectProfile = async (req, res, next) => {
 
 exports.getTrackerStats = exports.getDashboardStats = async (req, res, next) => {
   try {
-    const rawUserId = req.params.userId === "me" ? req.user.id : req.params.userId;
+    const requestingUserId = req.user.id || req.user.userId;
+    const rawUserId = req.params.userId === "me" ? requestingUserId : req.params.userId;
     const forceRefresh = req.query.refresh === "true";
+
+    // Determine if the requester is viewing their own profile (affects which private fields are returned)
+    const isSelf = String(rawUserId) === String(requestingUserId);
 
     let user = null;
     if (mongoose.Types.ObjectId.isValid(rawUserId)) {
@@ -311,11 +327,12 @@ exports.getTrackerStats = exports.getDashboardStats = async (req, res, next) => 
         },
       },
       verifiedPlatforms: user.verifiedPlatforms || {},
-      verificationToken: user.verificationToken,
+      // verificationToken and aiFeedback are private — only expose to the profile owner
+      ...(isSelf && { verificationToken: user.verificationToken }),
+      ...(isSelf && { aiFeedback }),
       currentStreak: streakResult.currentStreak,
       longestStreak: streakResult.longestStreak,
       activityDates: streakResult.uniqueDates,
-      aiFeedback,
     });
   } catch (error) {
     next(error);

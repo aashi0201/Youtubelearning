@@ -1404,13 +1404,17 @@ export default function SettingsPage() {
           {/* Right Block: StudyForge Rating Badge & Platform Sync */}
           <div className="flex flex-wrap lg:flex-col items-start lg:items-end gap-3 shrink-0 border-t lg:border-t-0 border-black/5 dark:border-white/5 pt-4 lg:pt-0">
             <div className="flex items-center gap-3">
-              {/* Streak Card */}
-              <div className="flex items-center gap-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2">
-                <Flame size={18} className="text-amber-500" />
+              {/* Streak Card - Styled like Code Section */}
+              <div className="flex items-center gap-2.5 rounded-2xl bg-orange-500/10 border border-orange-500/30 px-3.5 py-2 shadow-xs">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-500/20 text-orange-500">
+                  <Flame size={18} className="text-orange-500 animate-pulse" />
+                </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-amber-500 block leading-tight">Streak</span>
-                  <span className="text-sm font-black text-gray-900 dark:text-white">
-                    {codingStats.streak} Days
+                  <span className="text-[10px] uppercase font-bold text-orange-400 block leading-tight tracking-wider">
+                    Current Streak
+                  </span>
+                  <span className="text-sm font-black text-gray-900 dark:text-white flex items-baseline gap-1">
+                    {currentStreak || codingStats.streak || 0} <span className="text-[10px] font-normal text-muted">days</span>
                   </span>
                 </div>
               </div>
@@ -2140,25 +2144,52 @@ export default function SettingsPage() {
       {/* 5. TAB 3: ACTIVITY HEATMAP & STREAKS WITH MULTI-PLATFORM EXTRACTION */}
       {activeTab === "heatmap" && (
         <div className="space-y-6">
-          {/* Top Metric Cards - Dynamically reflects selected platform */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0e1526] p-4 shadow-md">
-              <span className="text-[10px] font-bold uppercase text-gray-400">
-                {selectedHeatmapPlatform === "all" ? "Total Activities" : `${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.label} Total`}
+          {/* Streak & Activity Feature Section - Styled like Code Section */}
+          <div className="p-5 rounded-2xl border border-orange-500/30 bg-orange-500/5 space-y-3 shadow-md">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <Flame className="text-orange-500 animate-pulse" size={20} />
+                <h4 className="text-xs font-bold text-orange-400 uppercase tracking-wider">
+                  {selectedHeatmapPlatform === "all"
+                    ? "Study & Coding Streak Status"
+                    : `${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.label} Streak & Activity Status`}
+                </h4>
+              </div>
+              <span className="text-[10px] font-bold text-orange-400 bg-orange-500/20 px-2.5 py-0.5 rounded-full border border-orange-500/30">
+                {totalActivityCount} {selectedHeatmapPlatform === "all" ? "Total Activities in Past Year" : `${PLATFORM_HEATMAP_THEMES[selectedHeatmapPlatform]?.label} Submissions in Past Year`}
               </span>
-              <p className="mt-1 text-2xl font-black text-gray-900 dark:text-white">{totalActivityCount}</p>
             </div>
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0e1526] p-4 shadow-md">
-              <span className="text-[10px] font-bold uppercase text-gray-400">Current Streak</span>
-              <p className="mt-1 text-2xl font-black text-emerald-500">{currentStreak} Days</p>
-            </div>
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0e1526] p-4 shadow-md">
-              <span className="text-[10px] font-bold uppercase text-gray-400">Longest Streak</span>
-              <p className="mt-1 text-2xl font-black text-amber-500">{longestStreak} Days</p>
-            </div>
-            <div className="rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#0e1526] p-4 shadow-md">
-              <span className="text-[10px] font-bold uppercase text-gray-400">Active Study Days</span>
-              <p className="mt-1 text-2xl font-black text-[#8090fd]">{activeDaysCount} Days</p>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center pt-1">
+              <div className="p-3.5 rounded-xl bg-orange-500/10 border border-orange-500/20">
+                <p className="text-[10px] text-orange-400 font-bold uppercase tracking-wider">Current Streak</p>
+                <h5 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                  {currentStreak} <span className="text-[10px] font-normal text-muted">days</span>
+                </h5>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <p className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Max Streak</p>
+                <h5 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                  {longestStreak} <span className="text-[10px] font-normal text-muted">days</span>
+                </h5>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Total Active</p>
+                <h5 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                  {activeDaysCount} <span className="text-[10px] font-normal text-muted">days</span>
+                </h5>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20">
+                <p className="text-[10px] text-sky-400 font-bold uppercase tracking-wider">
+                  {selectedHeatmapPlatform === "all" ? "Total Activities" : "Platform Count"}
+                </p>
+                <h5 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white mt-0.5">
+                  {totalActivityCount} <span className="text-[10px] font-normal text-muted">{selectedHeatmapPlatform === "all" ? "events" : "solves"}</span>
+                </h5>
+              </div>
             </div>
           </div>
 
@@ -2212,7 +2243,10 @@ export default function SettingsPage() {
                 </p>
                 <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
                   <span>{platformActivities.leetcode.activeDays || codingStats.activeDays} active days</span>
-                  <span>{platformActivities.leetcode.streak || codingStats.streak}d streak</span>
+                  <span className="flex items-center gap-1 text-orange-400 font-bold">
+                    <Flame size={12} className="text-orange-500" />
+                    {platformActivities.leetcode.streak || codingStats.streak || 0} <span className="font-normal text-muted text-[10px]">days</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -2243,7 +2277,10 @@ export default function SettingsPage() {
                 </p>
                 <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
                   <span>{platformActivities.codeforces.activeDays || 0} active days</span>
-                  <span>{platformActivities.codeforces.streak || 0}d streak</span>
+                  <span className="flex items-center gap-1 text-orange-400 font-bold">
+                    <Flame size={12} className="text-orange-500" />
+                    {platformActivities.codeforces.streak || 0} <span className="font-normal text-muted text-[10px]">days</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -2274,7 +2311,10 @@ export default function SettingsPage() {
                 </p>
                 <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
                   <span>{Math.round(watchStats.totalWatchTimeSec / 60)}m watch time</span>
-                  <span>{learnSphereActivities.streak}d streak</span>
+                  <span className="flex items-center gap-1 text-orange-400 font-bold">
+                    <Flame size={12} className="text-orange-500" />
+                    {learnSphereActivities.streak} <span className="font-normal text-muted text-[10px]">days</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -2305,7 +2345,10 @@ export default function SettingsPage() {
                 </p>
                 <div className="flex items-center justify-between text-[11px] text-gray-400 mt-1">
                   <span>{platformActivities.github.activeDays || 0} active days</span>
-                  <span>{platformActivities.github.streak || 0}d streak</span>
+                  <span className="flex items-center gap-1 text-orange-400 font-bold">
+                    <Flame size={12} className="text-orange-500" />
+                    {platformActivities.github.streak || 0} <span className="font-normal text-muted text-[10px]">days</span>
+                  </span>
                 </div>
               </div>
             </div>
@@ -2342,7 +2385,7 @@ export default function SettingsPage() {
                     Total active days: <strong className="text-white font-bold">{activeDaysCount}</strong>
                   </span>
                   <span>
-                    Max streak: <strong className="text-white font-bold">{longestStreak}d</strong>
+                    Max streak: <strong className="text-white font-bold">{longestStreak}</strong> <span className="text-[#eff2f699] text-[11px]">days</span>
                   </span>
                 </div>
 

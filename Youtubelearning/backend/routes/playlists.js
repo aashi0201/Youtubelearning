@@ -30,7 +30,18 @@ function youtubeErrorToMessage(err) {
 router.post("/", auth, async (req, res) => {
   try {
     const userId = req.user.userId || req.user.id;
+
+    // Enforce name is a plain string (rejects objects/arrays that bypass mongoSanitize)
+    if (req.body?.name !== undefined && typeof req.body.name !== "string") {
+      return res.status(400).json({ ok: false, error: "Playlist name must be a string" });
+    }
+
     let name = sanitizeText(req.body?.name);
+
+    // Enforce max length to prevent oversized data
+    if (name.length > 200) {
+      return res.status(400).json({ ok: false, error: "Playlist name must be 200 characters or fewer" });
+    }
 
     if (!name) {
       const count = await Playlist.countDocuments({ user: userId });
@@ -84,6 +95,12 @@ router.put("/:id", auth, async (req, res) => {
   try {
     const userId = req.user.userId || req.user.id;
     const playlistId = req.params.id;
+
+    // Enforce name is a plain string (type safety against NoSQL injection)
+    if (req.body?.name !== undefined && typeof req.body.name !== "string") {
+      return res.status(400).json({ ok: false, error: "Playlist name must be a string" });
+    }
+
     const name = sanitizeText(req.body?.name);
 
     if (!name) {
@@ -91,6 +108,10 @@ router.put("/:id", auth, async (req, res) => {
         ok: false,
         error: "Playlist name is required"
       });
+    }
+
+    if (name.length > 200) {
+      return res.status(400).json({ ok: false, error: "Playlist name must be 200 characters or fewer" });
     }
 
     const playlist = await Playlist.findOneAndUpdate(
@@ -361,6 +382,19 @@ router.post("/import", auth, async (req, res) => {
 
     if (!name) {
       name = `YouTube Learning Track (${playlistId.slice(0, 6)})`;
+    }
+
+    // Idempotency check: if this user already has a playlist with this sourcePlaylistId, return it
+    // instead of creating a duplicate. This handles both repeated and concurrent import requests.
+    const existingPlaylist = await Playlist.findOne({ user: userId, sourcePlaylistId: playlistId });
+    if (existingPlaylist) {
+      return res.status(200).json({
+        ok: true,
+        playlist: existingPlaylist,
+        importedCount: existingPlaylist.videos.length,
+        duplicate: true,
+        message: "Playlist already imported. Returning existing playlist."
+      });
     }
 
     const playlist = await Playlist.create({

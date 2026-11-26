@@ -19,6 +19,25 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+/**
+ * Strips javascript:/data:/vbscript: pseudo-protocols from URLs
+ * to prevent href injection XSS. Returns the URL if safe, or "#" if unsafe.
+ */
+function safenUrl(raw) {
+  if (!raw) return "";
+  const trimmed = String(raw).trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase().replace(/[\s\u200b\u00ad]/g, "");
+  if (
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("vbscript:")
+  ) {
+    return "#";
+  }
+  return trimmed;
+}
+
 export default function UserProfileModal({
   user,
   currentUser,
@@ -253,9 +272,9 @@ export default function UserProfileModal({
             <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-800/80 flex flex-wrap items-center gap-2">
               {user.github && (
                 <a
-                  href={user.github.startsWith("http") ? user.github : `https://github.com/${user.github}`}
+                  href={safenUrl(user.github.startsWith("http") ? user.github : `https://github.com/${user.github}`)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition"
                 >
                   <Github size={13} />
@@ -265,9 +284,9 @@ export default function UserProfileModal({
               )}
               {user.leetcode && (
                 <a
-                  href={user.leetcode.startsWith("http") ? user.leetcode : `https://leetcode.com/u/${user.leetcode}`}
+                  href={safenUrl(user.leetcode.startsWith("http") ? user.leetcode : `https://leetcode.com/u/${user.leetcode}`)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition text-amber-600 dark:text-amber-400"
                 >
                   <Code2 size={13} />
@@ -277,9 +296,9 @@ export default function UserProfileModal({
               )}
               {user.codeforces && (
                 <a
-                  href={user.codeforces.startsWith("http") ? user.codeforces : `https://codeforces.com/profile/${user.codeforces}`}
+                  href={safenUrl(user.codeforces.startsWith("http") ? user.codeforces : `https://codeforces.com/profile/${user.codeforces}`)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition text-blue-600 dark:text-blue-400"
                 >
                   <Code2 size={13} />
@@ -289,9 +308,9 @@ export default function UserProfileModal({
               )}
               {user.codechef && (
                 <a
-                  href={user.codechef.startsWith("http") ? user.codechef : `https://www.codechef.com/users/${user.codechef}`}
+                  href={safenUrl(user.codechef.startsWith("http") ? user.codechef : `https://www.codechef.com/users/${user.codechef}`)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition text-rose-600 dark:text-rose-400"
                 >
                   <Code2 size={13} />
@@ -301,9 +320,9 @@ export default function UserProfileModal({
               )}
               {user.website && (
                 <a
-                  href={user.website.startsWith("http") ? user.website : `https://${user.website}`}
+                  href={safenUrl(user.website.startsWith("http") ? user.website : `https://${user.website}`)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition"
                 >
                   <Globe size={13} />

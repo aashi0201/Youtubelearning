@@ -240,7 +240,7 @@ export default function RegisterPage() {
                   size="large"
                   shape="rectangular"
                   text="signup_with"
-                  width="100%"
+                  width="350"
                 />
               </div>
             </div>

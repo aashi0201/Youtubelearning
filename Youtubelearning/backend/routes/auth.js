@@ -42,6 +42,28 @@ function getActiveEnv() {
 }
 
 const { signToken } = require("../utils/jwt");
+const { sensitiveActionLimiter } = require("../middleware/rateLimiters");
+
+/**
+ * Validates a URL field to block dangerous pseudo-protocols (javascript:, data:, vbscript:).
+ * Returns the URL if safe, or an empty string if unsafe/invalid.
+ * This is a defense-in-depth measure for fields rendered as href attributes.
+ */
+function safenUrl(raw) {
+  if (!raw) return "";
+  const trimmed = String(raw).trim();
+  if (!trimmed) return "";
+  // Block javascript: and data: pseudo-protocols (XSS vectors)
+  const lower = trimmed.toLowerCase().replace(/[\s\u200b\u00ad]/g, "");
+  if (
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("vbscript:")
+  ) {
+    return "";
+  }
+  return trimmed;
+}
 
 function sanitizeUser(user) {
   return {
@@ -478,7 +500,7 @@ router.post("/reset-password/:token", validateSchema(resetPasswordSchema), async
 // ==========================================
 
 // 1. Send OTP to Email (for login or password reset)
-router.post("/send-otp", async (req, res) => {
+router.post("/send-otp", sensitiveActionLimiter, async (req, res) => {
   try {
     const rawEmail = req.body?.email;
     const purpose = req.body?.purpose === "reset_password" ? "reset_password" : "login";
@@ -560,7 +582,7 @@ router.post("/send-otp", async (req, res) => {
 });
 
 // 2. Verify OTP & Log In (Passwordless Login / Registration)
-router.post("/verify-otp-login", async (req, res) => {
+router.post("/verify-otp-login", sensitiveActionLimiter, async (req, res) => {
   try {
     const rawEmail = req.body?.email;
     const rawOtp = req.body?.otp;
@@ -654,7 +676,7 @@ router.post("/verify-otp-login", async (req, res) => {
 });
 
 // 3. Request Forgot Password OTP (by Email or Username)
-router.post("/forgot-password-otp", async (req, res) => {
+router.post("/forgot-password-otp", sensitiveActionLimiter, async (req, res) => {
   try {
     const rawInput = String(req.body?.email || req.body?.username || req.body?.identifier || "").trim().toLowerCase().replace(/^@/, "");
     if (!rawInput) {
@@ -709,7 +731,7 @@ router.post("/forgot-password-otp", async (req, res) => {
 });
 
 // 4. Reset Password with OTP (Email or Username)
-router.post("/reset-password-otp", async (req, res) => {
+router.post("/reset-password-otp", sensitiveActionLimiter, async (req, res) => {
   try {
     const { email, username, identifier, otp, password } = req.body || {};
     const rawInput = String(email || username || identifier || "").trim().toLowerCase().replace(/^@/, "");
@@ -967,31 +989,58 @@ router.put("/profile", auth, async (req, res) => {
       portfolioProjects,
     } = req.body || {};
 
-    if (name !== undefined) user.name = String(name).trim();
+    if (name !== undefined) user.name = String(name).trim().slice(0, 60);
     if (bio !== undefined) user.bio = String(bio).trim().slice(0, 300);
-    if (location !== undefined) user.location = String(location).trim();
-    if (schoolCompany !== undefined) user.schoolCompany = String(schoolCompany).trim();
-    if (website !== undefined) user.website = String(website).trim();
-    if (avatar !== undefined) user.avatar = String(avatar).trim();
-    if (github !== undefined) user.github = String(github).trim();
-    if (leetcode !== undefined) user.leetcode = String(leetcode).trim();
-    if (codeforces !== undefined) user.codeforces = String(codeforces).trim();
-    if (codechef !== undefined) user.codechef = String(codechef).trim();
+    if (location !== undefined) user.location = String(location).trim().slice(0, 100);
+    if (schoolCompany !== undefined) user.schoolCompany = String(schoolCompany).trim().slice(0, 100);
+    // Validate URLs to block javascript:/data: pseudo-protocols
+    if (website !== undefined) user.website = safenUrl(website);
+    if (avatar !== undefined) user.avatar = safenUrl(avatar) || String(avatar).trim(); // allow relative/non-url avatars
+    if (github !== undefined) user.github = String(github).trim().slice(0, 100);
+    if (leetcode !== undefined) user.leetcode = String(leetcode).trim().slice(0, 60);
+    if (codeforces !== undefined) user.codeforces = String(codeforces).trim().slice(0, 60);
+    if (codechef !== undefined) user.codechef = String(codechef).trim().slice(0, 60);
 
     if (Array.isArray(skills)) {
       user.skills = skills.map((s) => String(s).trim()).filter(Boolean);
     }
-    if (socialLinks && typeof socialLinks === "object") {
+    if (socialLinks && typeof socialLinks === "object" && !Array.isArray(socialLinks)) {
       user.socialLinks = {
-        github: String(socialLinks.github ?? user.socialLinks?.github ?? "").trim(),
-        linkedin: String(socialLinks.linkedin ?? user.socialLinks?.linkedin ?? "").trim(),
-        twitter: String(socialLinks.twitter ?? user.socialLinks?.twitter ?? "").trim(),
-        website: String(socialLinks.website ?? user.socialLinks?.website ?? "").trim(),
+        github: safenUrl(socialLinks.github ?? user.socialLinks?.github ?? ""),
+        linkedin: safenUrl(socialLinks.linkedin ?? user.socialLinks?.linkedin ?? ""),
+        twitter: safenUrl(socialLinks.twitter ?? user.socialLinks?.twitter ?? ""),
+        website: safenUrl(socialLinks.website ?? user.socialLinks?.website ?? ""),
       };
     }
-    if (Array.isArray(experience)) user.experience = experience;
-    if (Array.isArray(education)) user.education = education;
-    if (Array.isArray(portfolioProjects)) user.portfolioProjects = portfolioProjects;
+    if (Array.isArray(experience)) {
+      // Allowlist fields for experience sub-documents to prevent mass assignment
+      user.experience = experience.map((e) => ({
+        role: String(e.role || "").trim().slice(0, 100),
+        company: String(e.company || "").trim().slice(0, 100),
+        period: String(e.period || "").trim().slice(0, 50),
+        description: String(e.description || "").trim().slice(0, 500),
+      }));
+    }
+    if (Array.isArray(education)) {
+      // Allowlist fields for education sub-documents
+      user.education = education.map((e) => ({
+        degree: String(e.degree || "").trim().slice(0, 100),
+        institution: String(e.institution || "").trim().slice(0, 100),
+        period: String(e.period || "").trim().slice(0, 50),
+      }));
+    }
+    if (Array.isArray(portfolioProjects)) {
+      // Allowlist fields for portfolio project sub-documents
+      user.portfolioProjects = portfolioProjects.map((p) => ({
+        title: String(p.title || "").trim().slice(0, 100),
+        description: String(p.description || "").trim().slice(0, 500),
+        tags: Array.isArray(p.tags)
+          ? p.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 10)
+          : [],
+        link: String(p.link || "").trim().slice(0, 200),
+        github: String(p.github || "").trim().slice(0, 200),
+      }));
+    }
 
     // Handle Username update & conflict validation
     if (username !== undefined) {

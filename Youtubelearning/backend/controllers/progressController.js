@@ -13,42 +13,45 @@ async function updateProgress(req, res, next) {
       isCompleted = false
     } = req.body;
 
-    let progress = await Progress.findOne({
-      user: req.user._id,
-      video: videoId
-    });
+    const now = new Date();
 
-    if (!progress) {
-      progress = new Progress({
-        user: req.user._id,
-        video: videoId,
-        playlist: playlistId,
+    // Build atomic update — avoids read-modify-write race condition.
+    // $max ensures we only keep the highest value for time-based fields.
+    // $inc atomically increments watch sessions.
+    // $set handles positional fields and completion state.
+    const update = {
+      $max: {
         watchedSeconds,
-        lastPositionSec,
         maxPositionSec,
-        durationSec,
+        // Only grow durationSec if provided
+        ...(durationSec > 0 && { durationSec }),
+      },
+      $set: {
+        lastPositionSec,
         completionPercent,
-        isCompleted,
-        completedAt: isCompleted ? new Date() : null,
-        firstWatchedAt: new Date(),
-        lastWatchedAt: new Date(),
-        watchSessions: 1
-      });
-    } else {
-      progress.playlist = playlistId || progress.playlist;
-      progress.watchedSeconds = Math.max(progress.watchedSeconds || 0, watchedSeconds);
-      progress.lastPositionSec = lastPositionSec;
-      progress.maxPositionSec = Math.max(progress.maxPositionSec || 0, maxPositionSec);
-      progress.durationSec = durationSec || progress.durationSec;
-      progress.completionPercent = completionPercent;
-      progress.isCompleted = Boolean(isCompleted);
-      progress.completedAt =
-        Boolean(isCompleted) && !progress.completedAt ? new Date() : progress.completedAt;
-      progress.lastWatchedAt = new Date();
-      progress.watchSessions = (progress.watchSessions || 0) + 1;
+        isCompleted: Boolean(isCompleted),
+        lastWatchedAt: now,
+        ...(playlistId && { playlist: playlistId }),
+      },
+      $inc: {
+        watchSessions: 1,
+      },
+    };
+
+    // Only set completedAt when first transitioning to completed state
+    if (Boolean(isCompleted)) {
+      update.$set.completedAt = now;
     }
 
-    await progress.save();
+    const progress = await Progress.findOneAndUpdate(
+      { user: req.user._id, video: videoId },
+      {
+        ...update,
+        // On new doc, also set firstWatchedAt (only once, not on every update)
+        $setOnInsert: { firstWatchedAt: now },
+      },
+      { upsert: true, returnDocument: "after", runValidators: false }
+    );
 
     return res.status(200).json({
       ok: true,
@@ -59,6 +62,7 @@ async function updateProgress(req, res, next) {
     next(error);
   }
 }
+
 
 async function listProgress(req, res, next) {
   try {

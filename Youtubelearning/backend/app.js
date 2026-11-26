@@ -29,6 +29,7 @@ const { corsOrigin } = require("./config/cors");
 const { getSupabaseHealth } = require("./config/supabase");
 const {
   authLimiter,
+  sensitiveActionLimiter,
   aiLimiter,
   generalLimiter
 } = require("./middleware/rateLimiters");
@@ -125,6 +126,8 @@ function createApp() {
     });
   });
 
+  // authLimiter applies to all /api/auth routes; sensitiveActionLimiter provides
+  // a tighter secondary cap on OTP and password-reset paths within that prefix.
   app.use("/api/auth", authLimiter, authRoutes);
   app.use("/api/playlists", playlistRoutes);
   app.use("/api/progress", progressRoutes);

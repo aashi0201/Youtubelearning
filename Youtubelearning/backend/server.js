@@ -23,6 +23,7 @@ const { createClient } = require("redis");
 const createApp = require("./app");
 const Message = require("./models/Message");
 const { initCron } = require("./cron/syncActivity");
+const { isAllowedOrigin } = require("./config/cors");
 
 env.validateStartupEnv();
 
@@ -30,7 +31,9 @@ const app = createApp();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: env.CORS_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean),
+    origin: (origin, callback) => {
+      callback(null, isAllowedOrigin(origin));
+    },
     methods: ["GET", "POST"],
     credentials: true
   },
